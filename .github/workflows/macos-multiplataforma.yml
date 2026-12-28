@@ -1,0 +1,65 @@
+name: Mochy Desktop 1.0.9 para macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: Architecture to package
+        type: choice
+        required: true
+        default: both
+        options: [both, arm64, x86_64]
+
+permissions:
+  contents: read
+
+jobs:
+  disk-image:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ inputs.architecture == 'both' && fromJSON('["arm64", "x86_64"]') || fromJSON(format('["{0}"]', inputs.architecture)) }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '12'
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust target
+        run: rustup target add '${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}'
+      - name: Compile the player
+        run: cargo build --locked --release --manifest-path native/Cargo.toml --target '${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}' --bin mochy-native
+      - name: Package and validate the disk image
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
+        run: |
+          version=1.0.9
+          disk="dist/Mochy-Desktop-${version}-macos-${ARCH}.dmg"
+          bin="native/target/${TARGET}/release/mochy-native"
+          lipo "$bin" -verify_arch "$ARCH"
+          bash scripts/package-macos.sh "$bin" "$version" dist "$ARCH"
+          bash scripts/make-dmg.sh "dist/Mochy-${version}-macos-${ARCH}.zip" "$disk"
+          hdiutil verify "$disk"
+          mount_dir=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$disk"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          codesign --verify --deep --strict "$mount_dir/Mochy.app"
+          lipo "$mount_dir/Mochy.app/Contents/MacOS/Mochy" -verify_arch "$ARCH"
+      - name: Preserve the compiled binary if packaging fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-binary-${{ matrix.arch }}
+          path: native/target/${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}/release/mochy-native
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error

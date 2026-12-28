@@ -1,0 +1,66 @@
+name: Mochy package verification
+on:
+  workflow_dispatch:
+    inputs:
+      arm_retry:
+        description: Test Apple Silicon on the alternative standard runner
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  macos:
+    if: inputs.arm_retry == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, arch: x86_64, run: 51113775423 }
+          - { runner: macos-26, arch: arm64, run: 51115333850 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          path: packages
+      - run: bash qa/check-macos.sh "${{ matrix.arch }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playback-${{ matrix.arch }}
+          path: evidence/
+  linux-arm64:
+    if: inputs.arm_retry == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash qa/check-linux-arm64.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-linux-arm64
+          path: evidence/
+  macos-arm-retry:
+    if: inputs.arm_retry
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64
+          github-token: ${{ github.token }}
+          run-id: 51115333850
+          path: packages
+      - run: bash qa/check-macos.sh arm64
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playback-arm64
+          path: evidence/

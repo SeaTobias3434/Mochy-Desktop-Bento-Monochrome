@@ -1,0 +1,80 @@
+# rust build output, several gigs and rebuilt by cargo
+target/
+
+# packaged release installers and binaries (.dmg, .exe, etc.)
+dist/
+
+# yes we use ai
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.gemini/
+.codex/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.copilot/
+.github/copilot-instructions.md
+
+# os junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# local env and logs
+.env
+.env.*
+*.log
+
+# Local builds, QA profiles, previous revisions and separate projects
+/*.exe
+/sheetlib.png
+/Auditoria-Mochy/
+/Entregas/
+/Bento28/
+/Installer28/*
+!/Installer28/windows/
+/Installer28/windows/*
+!/Installer28/windows/build.ps1
+/Mochy-Desktop-Installer-Kit/windows/Build.cs
+/Experimental76/
+/R[678]*/
+/traspaso28/
+/Modulos de prueba/
+/Mochy-Link-Android-*/
+/qa/*/
+node_modules/
+*.pfx
+*.key
+*.pem
+*.keystore
+*.jks
+/Mochy-Desktop-Installer-Kit/windows/*/
+!/Mochy-Desktop-Installer-Kit/windows/locales/
+!/Mochy-Desktop-Installer-Kit/windows/sdk/
+/Mochy-Desktop-Installer-Kit/windows/*.zip
+/Mochy-Desktop-Installer-Kit/windows/*.gz
+/Mochy-Desktop-Installer-Kit/windows/*.dll
+/Mochy-Desktop-Installer-Kit/windows/*.exe
+/Mochy-Desktop-Installer-Kit/windows/*.before
+/Mochy-Desktop-Installer-Kit/windows/*.patch
+/Mochy-Desktop-Installer-Kit/windows/sdk/**
+!/Mochy-Desktop-Installer-Kit/windows/sdk/**/
+!/Mochy-Desktop-Installer-Kit/windows/sdk/LICENSE.txt
+!/Mochy-Desktop-Installer-Kit/windows/sdk/NOTICE.txt
+!/Mochy-Desktop-Installer-Kit/windows/sdk/lib/net462/Microsoft.Web.WebView2.Core.dll
+!/Mochy-Desktop-Installer-Kit/windows/sdk/lib/net462/Microsoft.Web.WebView2.WinForms.dll
+!/Mochy-Desktop-Installer-Kit/windows/sdk/runtimes/win-x*/native/WebView2Loader.dll
+/Mochy-Desktop-*-Kit/references/
+/qa/inspect.png
