@@ -407,6 +407,24 @@ impl Backend {
                     runtime.block_on(library.update_settings(settings.clone()))?;
                 }
             }
+            #[cfg(windows)]
+            if let Some(seed) = std::env::current_exe().ok()
+                .and_then(|exe| std::fs::read_to_string(exe.with_file_name("tools").join("graphics.json")).ok())
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            {
+                // Apply once per installation, so later in-app changes survive restarts.
+                if let (Some(mode @ ("auto" | "light" | "full")), Some(id)) =
+                    (seed["mode"].as_str(), seed["id"].as_str().filter(|id| id.len() == 32))
+                {
+                    if settings.prefs.pointer("/appearance/graphicsInstall").and_then(Value::as_str) != Some(id)
+                        && (settings.prefs["appearance"].is_null() || settings.prefs["appearance"].is_object())
+                    {
+                        settings.prefs["appearance"]["graphicsProfile"] = serde_json::json!(mode);
+                        settings.prefs["appearance"]["graphicsInstall"] = serde_json::json!(id);
+                        runtime.block_on(library.update_settings(settings.clone()))?;
+                    }
+                }
+            }
             crate::i18n::set_choice(settings.prefs.pointer(key).and_then(Value::as_str).unwrap_or("system"));
         }
         let downloads = Arc::new(Downloads::new(&profile_dir));

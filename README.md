@@ -2,22 +2,27 @@
 
 Esta versión parte de [Mochy Desktop 1.0.8 de ryukeicii](https://github.com/ryukeicii/Mochy-Desktop). Puedes probar el reproductor desde el código fuente sin instalar una versión anterior.
 
+## Configuración gráfica en Windows
+
+Después de elegir el idioma, el instalador prueba el rendimiento gráfico del equipo y recomienda un perfil. Puedes elegir otra opción antes de continuar.
+
+- **Equilibrado** adapta los efectos al equipo.
+- **Alto rendimiento** prioriza la fluidez y los efectos visuales con mayor consumo de recursos.
+- **Compatibilidad** reduce la carga gráfica para equipos antiguos o con problemas de visualización.
+
+Mochy aplica la elección una sola vez por instalación. Si luego cambias el perfil en **Ajustes → Personalización**, la aplicación respeta tu elección al reiniciarse.
+
+![Selección del perfil gráfico durante la instalación en Windows](docs/capturas/graficos.png)
+
 ## Cambios desde la 1.0.8
 
 - **Interfaz Bento.** La barra lateral compacta deja más espacio para las carátulas. El reproductor queda abajo y puedes recorrer las filas con las flechas o arrastrando con el ratón.
 - **Música y descargas.** Se añadió una vista de descargas y se incorporaron Monochrome y Navidrome como fuentes de reproducción.
 - **Audio.** El laboratorio de audio incorpora efectos y opciones de mezcla entre canciones. La lógica de reproducción contempla el cambio de fuente si se interrumpe la pista.
-- **Personalización.** Puedes elegir entre los perfiles gráficos Automático, Ligero y Completo, ajustar el desenfoque y editar módulos de tema.
+- **Personalización.** Puedes ajustar el desenfoque, editar módulos de tema y cambiar el perfil gráfico en Ajustes → Personalización.
 - **Correcciones.** Al marcar o desmarcar una canción desde su menú se conservan los demás favoritos. Al restaurar la ventana, su posición se ajusta al área útil de la pantalla. Hay pruebas para ambos casos en [el motor](core/tests/song_menu_likes.rs) y [la interfaz](native/src/placement.rs).
 
 ![Búsqueda con navegación Bento y reproductor inferior](docs/capturas/buscar.png)
-
-<details>
-<summary>Ver los ajustes de personalización</summary>
-
-![Perfiles gráficos, portadas y desenfoque](docs/capturas/ajustes.png)
-
-</details>
 
 ## Probar sin instalador
 

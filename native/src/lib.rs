@@ -130,6 +130,15 @@ pub fn run_mcp_bridge() -> Result<(), String> {
 pub fn run() {
     tune_allocator();
     let args: Vec<String> = std::env::args().collect();
+    #[cfg(windows)]
+    if args.get(1).is_some_and(|a| a == "--graphics-probe") {
+        // No profile access, window or single-instance lock in the installer probe.
+        let result = match gfx::Gpu::open_headless(&gfx::GpuPrefs::default()) {
+            Ok(gpu) => shell::recommended_graphics(&gpu),
+            Err(_) => 12,
+        };
+        std::process::exit(result);
+    }
     if args.iter().any(|a| a == "--mcp") {
         if let Err(e) = mcp::run_cli_bridge() {
             eprintln!("{e}");

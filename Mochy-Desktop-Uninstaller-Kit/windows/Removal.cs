@@ -93,6 +93,10 @@ sealed class Removal {
             string hash,seedHash;
             using(var k=Registry.CurrentUser.OpenSubKey(Product.Key)){
                 hash=(string)k.GetValue("RemovalHash");seedHash=(string)k.GetValue("LocaleHash");
+                string graphics=Path.Combine(Dir,"tools","graphics.json");
+                string graphicsHash=k.GetValue("GraphicsHash") as string;
+                if(graphicsHash!=null&&Profiles.Exists(graphics)&&Hash(Reserve(graphics))!=graphicsHash)
+                    throw new InvalidDataException();
             }
             if(Profiles.Exists(App)&&Hash(Reserve(App))!=Build.Hash)throw new InvalidDataException();
             if(Hash(Reserve(Self))!=hash)throw new InvalidDataException();

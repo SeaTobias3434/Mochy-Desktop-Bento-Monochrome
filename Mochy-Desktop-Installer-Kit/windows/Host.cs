@@ -16,6 +16,7 @@ partial class Host:Form {
     JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=16384};
 #if !REMOVE
     Engine engine;
+    readonly Task<string> graphicsProbe=Task.Run(()=>Engine.ProbeGraphics());
 #endif
     double initialZoom;
     bool busy;
@@ -122,10 +123,13 @@ partial class Host:Form {
             var data=req["data"];object result=null;
             switch(method){
                 case "defaults":
+                    var completed=await Task.WhenAny(graphicsProbe,Task.Delay(8000));
+                    if(IsDisposed)return;
                     string existingDir=Product.Location();
                     string existingApp=existingDir==null?null:Path.Combine(existingDir,"Mochy.exe");
                     result=new {
                         version=Build.Version,
+                        recommendation=completed==graphicsProbe?graphicsProbe.Result:null,
                         installDir=existingDir??Product.Root,
                         desktopShortcut=existingDir==null||File.Exists(Product.Desktop),
                         launchOnStartup=Product.HasStartup(existingApp)
@@ -134,6 +138,7 @@ partial class Host:Form {
                     if(busy||(engine!=null&&engine.Target!=null))throw new InvalidOperationException();
                     string op=data["operationId"],dir=data["installDir"],locale=data["locale"];
                     bool desktop=data["desktopShortcut"];
+                    string graphics=data["graphics"];
                     bool startup=data.ContainsKey("launchOnStartup")&&(bool)data["launchOnStartup"];
                     if(op.Length>80)throw new InvalidDataException();
                     engine=new Engine{Operation=op};
@@ -141,7 +146,7 @@ partial class Host:Form {
                     busy=true;
                     try{
                         var completion=new TaskCompletionSource<object>();
-                        var worker=new Thread(()=>completion.SetResult(engine.Install(dir,locale,desktop,startup)));
+                        var worker=new Thread(()=>completion.SetResult(engine.Install(dir,locale,desktop,startup,graphics)));
                         worker.SetApartmentState(ApartmentState.STA);worker.Start();
                         result=await completion.Task;
                     }finally{busy=false;}
@@ -191,8 +196,16 @@ partial class Host:Form {
             if(double.Parse(second,System.Globalization.CultureInfo.InvariantCulture)<=double.Parse(first,System.Globalization.CultureInfo.InvariantCulture))throw new Exception("No automatic playback");
             if(await w.ExecuteScriptAsync("!document.querySelector('#motion') && document.querySelector('.window-controls').children.length===3")!="true")throw new Exception("Unexpected titlebar controls");
             File.AppendAllText("autoplay.txt"," titlebar OK");
-            foreach(var lang in new[]{"en","ko","fr","pt-BR","es-419","setup","progress","finish"}){
-                if(lang=="setup"){
+            foreach(var lang in new[]{"en","ko","fr","pt-BR","es-419","graphics","setup","progress","finish"}){
+                if(lang=="graphics"){
+                    await w.ExecuteScriptAsync("document.querySelector('#next').click()");
+                    if(await w.ExecuteScriptAsync("!!document.querySelector('.modeCard input:checked')")!="true")throw new Exception("Graphics missing");
+                    await Task.Delay(400);
+                    if(await w.ExecuteScriptAsync("document.querySelector('.graphics').scrollHeight<=document.querySelector('.graphics').clientHeight+1")!="true")throw new Exception("Graphics overflow");
+                    using(var f=File.Create("recommended.png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+                    await w.ExecuteScriptAsync("document.querySelector('#gpu-light').click()");
+                }
+                else if(lang=="setup"){
                     await w.ExecuteScriptAsync("document.querySelector('#next').click()");
                     await Task.Delay(300);
                     if(await w.ExecuteScriptAsync("document.querySelector('#startup')?.checked===false")!="true")throw new Exception("Startup should be opt-in");
@@ -202,6 +215,7 @@ partial class Host:Form {
                 else if(lang=="finish"){
                     for(int i=0;i<200&&busy;i++)await Task.Delay(100);
                     if(!Product.HasStartup(Path.Combine(Product.Root,"Mochy.exe")))throw new Exception("Startup option not saved");
+                    if(!File.ReadAllText(Path.Combine(Product.Root,"tools","graphics.json")).Contains("\"light\""))throw new Exception("Graphics selection not saved");
                 }
                 else await w.ExecuteScriptAsync("(()=>{let l=document.querySelector('#language');l.value='"+lang+"';l.dispatchEvent(new Event('change'))})()");
                 await Task.Delay(lang=="progress"?160:700);

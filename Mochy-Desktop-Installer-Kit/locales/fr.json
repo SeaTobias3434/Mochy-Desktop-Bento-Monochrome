@@ -3,6 +3,7 @@
   "installer": "Assistant d’installation",
   "steps": [
     "Langue",
+    "Affichage",
     "Installation",
     "Progression",
     "Terminer"
@@ -54,5 +55,16 @@
   "loading": "Préparation de l’assistant d’installation…",
   "notAvailable": "Indisponible",
   "settingsSaveError": "La langue n’a pas pu être enregistrée.",
-  "rollbackFailed": "La restauration complète a échoué. Contactez l’assistance."
+  "rollbackFailed": "La restauration complète a échoué. Contactez l’assistance.",
+  "graphicsTitle": "Paramètres graphiques",
+  "graphicsIntro": "Nous avons analysé votre PC et sélectionné un mode adapté.",
+  "graphicsFallback": "En cas de doute, choisissez le mode équilibré.",
+  "recommended": "Recommandé",
+  "autoTitle": "Équilibré",
+  "autoHint": "Pour une expérience fluide et stable sur votre PC.",
+  "fullTitle": "Performances élevées",
+  "fullHint": "Privilégie la fluidité et les effets visuels. Utilise plus de ressources.",
+  "lightTitle": "Compatibilité",
+  "lightHint": "Pour les PC anciens ou en cas de problèmes d’affichage.",
+  "graphicsLater": "Vous pourrez modifier ce choix dans les paramètres."
 }

@@ -17,6 +17,8 @@ class Tests{
             Expect(Run(e,path,"es-419",true,true).Contains("cancelled")&&!Directory.Exists(path)&&!Product.HasStartup(app),"cancel");
             Expect(Run(new Engine{Progress=noop,Fail=true},path,"ko",true,true).Contains("installError")&&!Directory.Exists(path)&&Product.Location()==null&&!Product.HasStartup(app),"rollback");
             Expect(Run(new Engine{Progress=noop},path,"xx",true).Contains("failed"),"invalid locale");
+            var invalid=new Engine{Progress=noop};
+            Expect(new JavaScriptSerializer().Serialize(invalid.Install(path,"en",false,false,"invalid")).Contains("failed"),"invalid graphics");
             Directory.CreateDirectory(path);
             string backup=Path.Combine(path,"Mochy.exe.previous.bak");
             File.WriteAllText(backup,"previous build");
@@ -30,6 +32,9 @@ class Tests{
             for(int i=0;i<Build.Files.GetLength(0);i++)
                 Expect(Engine.Hash(Path.Combine(path,Build.Files[i,0]))==Build.Files[i,1],Build.Files[i,0]);
             string icon=Path.Combine(path,"assets","icons","settings.svg");
+            string graphics=Path.Combine(path,"tools","graphics.json");
+            string originalGraphics=File.ReadAllText(graphics);
+            Expect(originalGraphics.Contains("\"auto\""),"default graphics");
             File.WriteAllText(icon,"user edit");
             string obsolete=Path.Combine(path,"tools","old.exe");
             File.WriteAllText(obsolete,"old build");
@@ -40,6 +45,7 @@ class Tests{
             }
             Expect(Run(new Engine{Progress=noop,Fail=true},path,"fr",false).Contains("failed")&&File.Exists(Product.Desktop)&&Product.Location()==path&&Product.HasStartup(app),"upgrade rollback");
             Expect(File.Exists(obsolete) && File.ReadAllText(icon)=="user edit","restore edited component on rollback");
+            Expect(File.ReadAllText(graphics)==originalGraphics,"restore graphics on rollback");
             Expect(Run(new Engine{Progress=noop},path,"fr",false).Contains("success")&&!File.Exists(Product.Desktop)&&File.ReadAllText(Path.Combine(path,"Mochy.locale"))=="es","upgrade");
             Expect(!File.Exists(obsolete),"retired component removed");
             Expect(!Product.HasStartup(app),"startup disabled");

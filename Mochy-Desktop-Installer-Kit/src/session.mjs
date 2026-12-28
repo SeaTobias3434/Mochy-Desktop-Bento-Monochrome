@@ -36,8 +36,10 @@ export class InstallerSession {
       const d=await this.#adapter.getDefaults();
       if(gen!==this.#generation)return;
       if(!d||typeof d.installDir!=="string"||!d.installDir.trim())throw new Error("NO_DEFAULT_INSTALL_DIR");
+      const recommendation=["auto","full","light"].includes(d.recommendation)?d.recommendation:null;
       this.#patch({
         stage:"language",
+        recommendation,graphics:recommendation??"auto",
         version:typeof d.version==="string"?d.version.trim():"",
         installDir:d.installDir,
         desktopShortcut:d.desktopShortcut!==false,
@@ -73,10 +75,16 @@ export class InstallerSession {
     return null;
   }
   continue(){
-    if(this.state.stage==="language")this.#patch({stage:"setup",error:null,notice:null});
+    if(this.state.stage==="language")this.#patch({stage:"graphics",error:null,notice:null});
+    else if(this.state.stage==="graphics")this.#patch({stage:"setup",error:null,notice:null});
+  }
+  setGraphics(graphics){
+    if(this.state.stage!=="graphics"||!["auto","full","light"].includes(graphics))return false;
+    this.#patch({graphics});return true;
   }
   back(){
-    if(this.state.stage==="setup")this.#patch({stage:"language",error:null,notice:null});
+    if(this.state.stage==="setup")this.#patch({stage:"graphics",error:null,notice:null});
+    else if(this.state.stage==="graphics")this.#patch({stage:"language",error:null,notice:null});
   }
   retry(){
     if(this.state.stage==="initError")return this.initialize();
@@ -90,7 +98,7 @@ export class InstallerSession {
     const op={id,controller,cancelRequested:false};this.#operation=op;
     this.#patch({stage:"progress",phase:"prepare",percent:null,cancellable:false,cancelPending:false,error:null,notice:null,result:null});
     try{
-      const result=await this.#adapter.startInstall({operationId:id,locale,installDir:installDir.trim(),desktopShortcut,launchOnStartup},{
+      const result=await this.#adapter.startInstall({operationId:id,locale,graphics:this.state.graphics,installDir:installDir.trim(),desktopShortcut,launchOnStartup},{
         signal:controller.signal,
         onProgress:e=>this.#progress(op,e),
         onCancelError:()=>this.#cancelError(op)

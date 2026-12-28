@@ -37,6 +37,8 @@ mod module_pages;
 mod module_motion;
 mod module_editor;
 mod settings_prefs;
+#[cfg(windows)]
+pub(crate) use settings_prefs::recommended_graphics;
 mod playlist_form;
 mod sheet;
 mod sleep_timer;

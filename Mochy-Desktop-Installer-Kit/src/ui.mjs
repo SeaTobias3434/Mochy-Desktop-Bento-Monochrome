@@ -12,6 +12,7 @@ const systemReduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const reduced=mode!=="host" && systemReduced;
 let renderKey="",clipKey="",activeVideo=-1,clipGen=0,confettiRAF=0,settingsPreview=false,appLocale=DEFAULT_LOCALE;
 const clips={
+ graphics:"setup-loop.mp4",
  language:"greet-loop.mp4",setup:"setup-loop.mp4",progress:"progress-loop.mp4",finish:"finish.mp4",
  loading:"greet-loop.mp4",initError:"setup-loop.mp4",error:"setup-loop.mp4",settings:"greet-loop.mp4"
 };
@@ -86,7 +87,7 @@ function render(s){
   const key=stage+"|"+locale;
   if(renderKey!==key){
     const previousStage=renderKey.split("|")[0];renderKey=key;
-    const i=["language","setup","progress","finish"].indexOf(stage);
+    const i=["language","graphics","setup","progress","finish"].indexOf(stage);
     $("steps").style.display=i>=0?"grid":"none";
     $("steps").innerHTML=i<0?"":l.steps.map((x,j)=>'<div class="step '+(j===i?'active':j<i?'passed':'')+'"'+(j===i?' aria-current="step"':'')+'><i></i>'+x+'</div>').join("");
     const c=$("content"),f=$("footer");c.className="content";c.style.animation="none";
@@ -95,6 +96,19 @@ function render(s){
       f.innerHTML=btn("cancel",l.cancel)+spacer+btn("next",l.next,true);
       $("language").onchange=e=>{session.setLocale(e.target.value);$("language")?.focus()};
       $("next").onclick=()=>session.continue();$("cancel").onclick=closeWindow;
+    }else if(stage==="graphics"){
+      c.className="content graphics";
+      const modes=["auto","full","light"];
+      const cards=modes.map(mode=>{
+        const badge=mode===(s.recommendation??"auto")?'<span class="suggestion">'+l.recommended+'</span>':"";
+        return '<label class="modeCard"><input type="radio" name="graphics" id="gpu-'+mode+'" value="'+mode+'"'+
+          (s.graphics===mode?' checked':'')+'><span><strong>'+l[mode+'Title']+badge+'</strong><small>'+l[mode+'Hint']+'</small></span></label>';
+      }).join("");
+      c.innerHTML='<h1 id="graphicsTitle">'+l.graphicsTitle+'</h1><p>'+(s.recommendation?l.graphicsIntro:l.graphicsFallback)+
+        '</p><div class="modeList" role="radiogroup" aria-labelledby="graphicsTitle">'+cards+'</div><p class="later">'+l.graphicsLater+'</p>';
+      for(const mode of modes)$("gpu-"+mode).onchange=()=>session.setGraphics(mode);
+      f.innerHTML=btn("back",l.back)+spacer+btn("next",l.next,true);
+      $("back").onclick=()=>session.back();$("next").onclick=()=>session.continue();
     }else if(stage==="setup"){
       const canBrowse=typeof adapter.chooseFolder==="function";
       const browseBtn=canBrowse?'<button type="button" id="browse" class="browseBtn">'+l.browse+'</button>':"";

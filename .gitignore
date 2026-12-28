@@ -61,7 +61,6 @@ node_modules/
 *.keystore
 *.jks
 /Mochy-Desktop-Installer-Kit/windows/*/
-!/Mochy-Desktop-Installer-Kit/windows/locales/
 !/Mochy-Desktop-Installer-Kit/windows/sdk/
 /Mochy-Desktop-Installer-Kit/windows/*.zip
 /Mochy-Desktop-Installer-Kit/windows/*.gz

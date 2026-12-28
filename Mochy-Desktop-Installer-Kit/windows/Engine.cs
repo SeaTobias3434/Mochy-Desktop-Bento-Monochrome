@@ -17,12 +17,37 @@ class Engine {
     }
     static Stream Resource(string name){return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);}
     void Check(){if(Cancel)throw new OperationCanceledException();}
-    public object Install(string input,string language,bool desktop,bool startup=false){
+    // Keep driver initialization out of WebView and isolate faulty drivers from setup.
+    public static string ProbeGraphics(){
+        string folder=Path.Combine(Path.GetTempPath(),"MochyProbe-"+Guid.NewGuid().ToString("N"));
+        string exe=Path.Combine(folder,"Probe.exe");
+        try{
+            Directory.CreateDirectory(folder);
+            using(var zip=new GZipStream(Resource("player"),CompressionMode.Decompress))
+            using(var file=new FileStream(exe,FileMode.CreateNew,FileAccess.Write))zip.CopyTo(file);
+            if(Hash(exe)!=Build.Hash)return null;
+            var info=new System.Diagnostics.ProcessStartInfo(exe,"--graphics-probe"){
+                UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=folder
+            };
+            using(var process=System.Diagnostics.Process.Start(info)){
+                if(!process.WaitForExit(6000)){process.Kill();process.WaitForExit(1000);return null;}
+                switch(process.ExitCode){
+                    case 10:return "auto";
+                    case 11:return "full";
+                    case 12:return "light";
+                    default:return null;
+                }
+            }
+        }catch(Exception){return null;}
+        finally{try{File.Delete(exe);Directory.Delete(folder);}catch(Exception){}}
+    }
+    public object Install(string input,string language,bool desktop,bool startup=false,string graphics="auto"){
         var undo=new Stack<Action>();
         string work=null;
         bool clean=true;
         try{
             Progress("prepare",null,true);
+            if(graphics!="auto"&&graphics!="full"&&graphics!="light")throw new IOException("Graphics");
             if(Array.IndexOf(new[]{"en","fr","es-419","ko","pt-BR"},language)<0)throw new IOException("Locale");
             string dir=Product.Validate(input),old=Product.Location();
             bool update=old!=null;
@@ -64,6 +89,19 @@ class Engine {
             File.WriteAllText(Path.Combine(work,"Mochy.locale"),locale);
             using(var src=Resource("remove"))using(var dst=File.Create(Path.Combine(work,"Uninstall.exe")))src.CopyTo(dst);
             var installFiles=new List<string>(new[]{"Mochy.exe","Mochy.locale","Uninstall.exe"});
+            const string graphicsFile="tools/graphics.json";
+            if(update && File.Exists(Path.Combine(dir,graphicsFile))){
+                using(var registration=Registry.CurrentUser.OpenSubKey(Product.Key)){
+                    if(registration==null || registration.GetValue("GraphicsHash")==null)
+                        throw new IOException("Unregistered graphics file");
+                }
+            }
+            Directory.CreateDirectory(Path.Combine(work,"tools"));
+            string graphicsPath=Path.Combine(work,graphicsFile);
+            File.WriteAllText(graphicsPath,new System.Web.Script.Serialization.JavaScriptSerializer()
+                .Serialize(new {mode=graphics,id=Guid.NewGuid().ToString("N")}));
+            string graphicsHash=Hash(graphicsPath);
+            installFiles.Add(graphicsFile);
             using(var archive=new ZipArchive(Resource("components"),ZipArchiveMode.Read)){
                 for(int i=0;i<Build.Files.GetLength(0);i++){
                     Check();
@@ -123,6 +161,7 @@ class Engine {
             if(!update)undo.Push(()=>Registry.CurrentUser.DeleteSubKey(Product.Key,false));
             using(var k=Registry.CurrentUser.CreateSubKey(Product.Key)){
                 var values=new Dictionary<string,string>{
+                    {"GraphicsHash",graphicsHash},
                     {"DisplayName","Mochy Desktop"},{"DisplayVersion",Build.Version},{"DisplayIcon",app},
                     {"RemovalHash",Hash(Path.Combine(dir,"Uninstall.exe"))},{"LocaleHash",Hash(seed)},{"InstallLocation",dir},{"UninstallString","\""+Path.Combine(dir,"Uninstall.exe")+"\""}
                 };
@@ -160,7 +199,8 @@ class Engine {
                     run.DeleteValue(Product.RunName,false);
                 }
             }
-            if(Hash(app)!=Build.Hash||Product.Location()!=dir||File.ReadAllText(seed)!=locale)throw new IOException("Verification");
+            if(Hash(app)!=Build.Hash||Product.Location()!=dir||File.ReadAllText(seed)!=locale||
+                Hash(Path.Combine(dir,graphicsFile))!=graphicsHash)throw new IOException("Verification");
 #if TEST
             if(Fail)throw new IOException("Test failure");
 #endif

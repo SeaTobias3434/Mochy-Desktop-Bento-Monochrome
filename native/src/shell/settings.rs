@@ -1734,12 +1734,16 @@ fn language_row<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> 
     col().w_full().px(14.0).py(10.0).gap(6.0).child(copy).child(pills_container)
 }
 
-// three pills for how sharp blurs are, with a line under saying what the picked one costs
+// Keep the recommendation separate from the saved choice.
 fn graphics_profile_row<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) -> El<'a> {
     use super::settings_prefs::{GraphicsProfile, graphics_profile};
-    let options = [(GraphicsProfile::Auto, "auto", "Auto"), (GraphicsProfile::Light, "light", "Light mode"), (GraphicsProfile::Full, "full", "Full")];
-    let mut pills = row().gap(6.0);
-    for (idx, (mode, value, label)) in options.into_iter().enumerate() {
+    let recommended = super::settings_prefs::suggested_profile(&shell.wake);
+    let options = [
+        (GraphicsProfile::Auto, "auto", "Balanced", "Keeps Mochy smooth and stable on your PC."),
+        (GraphicsProfile::Full, "full", "High performance", "Prioritizes smooth motion and visual effects. Uses more resources."),
+        (GraphicsProfile::Light, "light", "Compatibility", "Best for older PCs or when graphics don’t display correctly."),
+    ];
+    for (idx, (mode, value, _, _)) in options.into_iter().enumerate() {
         let me = id_at("ap-profile", idx);
         if ui.clicked(me) && graphics_profile(&shell.settings) != mode {
             let was_light = shell.light_graphics();
@@ -1768,17 +1772,28 @@ fn graphics_profile_row<'a>(shell: &mut Shell, ui: &mut Ui, dirty: &mut bool) ->
                 }
             }
         }
-        pills = pills.child(action_pill(ui, me, label, false, graphics_profile(&shell.settings) == mode));
     }
-    let note = if shell.light_graphics() {
-        "Light active: static effects, 30 fps motion. Full preferences are preserved."
-    } else {
-        "Full active: use Light on slower PCs."
-    };
-    col().w_full().px(14.0).py(10.0).gap(6.0)
-        .child(text("Graphics profile", bold(14.0, TEXT)))
-        .child(pills)
-        .child(text(note, font(12.5, TEXT_SECONDARY)).wrap())
+    let mut cards = col().w_full().px(14.0).py(12.0).gap(7.0)
+        .child(text("Graphics settings", bold(14.0, TEXT)));
+    for (idx, (mode, _, label, hint)) in options.into_iter().enumerate() {
+        let me = id_at("ap-profile", idx);
+        let selected = graphics_profile(&shell.settings) == mode;
+        let h = hover(ui, me);
+        let radio = div().size(15.0, 15.0).no_shrink().radius(8.0).center()
+            .stroke(1.3, if selected { TEXT } else { TEXT_SECONDARY })
+            .child_if(selected, || div().size(9.0, 9.0).radius(5.0).bg(TEXT));
+        let title = row().align_center().gap(8.0)
+            .child(text(label, bold(13.5, TEXT)).min_w(0.0).wrap())
+            .child_if(recommended == Some(mode), || row().radius(10.0).px(8.0).py(3.0)
+                .bg(Color::WHITE.with_alpha(0.13)).child(text("Recommended", bold(11.0, TEXT))));
+        cards = cards.child(row().id(me).w_full().align_center().gap(11.0).px(12.0).py(10.0).radius(12.0)
+            .bg(Color::WHITE.with_alpha(if selected { 0.09 } else { 0.035 + h * 0.04 }))
+            .stroke(1.0, Color::WHITE.with_alpha(if selected { 0.55 } else { 0.09 }))
+            .child(radio)
+            .child(col().grow(1.0).min_w(0.0).gap(3.0).child(title)
+                .child(text(hint, font(12.5, TEXT_SECONDARY)).wrap())));
+    }
+    cards
 }
 
 // three pills for how sharp blurs are, with a line under saying what the picked one costs

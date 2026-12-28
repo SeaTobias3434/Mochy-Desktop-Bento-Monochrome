@@ -145,7 +145,7 @@ pub(crate) const SEARCH_INDEX: &[SearchEntry] = &[
     SearchEntry { title: "Auto-advance Home hero", keywords: "hero carousel", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Animated ambient backdrop", keywords: "background colors", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Blur", keywords: "glass frosted", cat: Category::Appearance, sub: None },
-    SearchEntry { title: "Graphics profile", keywords: "performance low resources gpu light lag fps", cat: Category::Appearance, sub: None },
+    SearchEntry { title: "Graphics settings", keywords: "performance low resources gpu light lag fps balanced compatibility rendimiento equilibrado compatibilidad", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Blur quality", keywords: "blur ultra low high gpu smooth blocky", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Animations", keywords: "motion springs", cat: Category::Appearance, sub: None },
     SearchEntry { title: "Storage & backups", keywords: "cache export import json", cat: Category::Storage, sub: None },
@@ -328,6 +328,14 @@ pub(crate) fn build_eq_settings(settings: &AppSettings) -> EqSettings {
 pub(crate) enum GraphicsProfile { Auto, Light, Full }
 
 impl GraphicsProfile {
+    fn from_probe(code: Option<i32>) -> Self {
+        match code {
+            Some(11) => Self::Full,
+            Some(12) => Self::Light,
+            _ => Self::Auto,
+        }
+    }
+
     fn parse(value: &str) -> Self {
         match value {
             "light" => Self::Light,
@@ -376,6 +384,93 @@ fn low_system_memory() -> bool {
 #[cfg(not(windows))]
 fn low_system_memory() -> bool { false }
 
+// Run the installer's isolated probe only when the graphics settings are viewed.
+// Never write its result to the user's selected profile.
+#[cfg(windows)]
+pub(crate) fn suggested_profile(wake: &crate::backend::Wake) -> Option<GraphicsProfile> {
+    use std::sync::{Once, OnceLock};
+    static START: Once = Once::new();
+    static RESULT: OnceLock<GraphicsProfile> = OnceLock::new();
+    START.call_once(|| {
+        let wake = wake.clone();
+        let worker = std::thread::Builder::new().name("graphics-check".into()).spawn(move || {
+            let _ = RESULT.set(GraphicsProfile::from_probe(run_probe()));
+            wake();
+        });
+        if worker.is_err() { let _ = RESULT.set(GraphicsProfile::Auto); }
+    });
+    RESULT.get().copied()
+}
+
+#[cfg(windows)]
+fn run_probe() -> Option<i32> {
+    use std::os::windows::process::CommandExt;
+    use std::time::{Instant, Duration};
+    let mut child = std::process::Command::new(std::env::current_exe().ok()?)
+        .arg("--graphics-probe").creation_flags(0x08000000).spawn().ok()?;
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.code(),
+            Ok(None) if start.elapsed() < Duration::from_secs(6) =>
+                std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn suggested_profile(_: &crate::backend::Wake) -> Option<GraphicsProfile> {
+    Some(GraphicsProfile::Auto)
+}
+
+// Installer exit codes. Unknown hardware stays adaptive.
+#[cfg(any(windows, test))]
+fn recommendation(device: wgpu::DeviceType, threads: usize, limited_memory: bool, p90: Option<std::time::Duration>) -> i32 {
+    use wgpu::DeviceType::*;
+    match device {
+        Cpu | VirtualGpu => 12,
+        _ if threads <= 2 || (threads <= 4 && limited_memory) => 12,
+        _ if p90.is_some_and(|t| t.as_secs_f64() > 1.0 / 30.0) => 12,
+        IntegratedGpu | DiscreteGpu if threads >= 8 && !limited_memory
+            && p90.is_some_and(|t| t.as_secs_f64() <= 1.0 / 60.0) => 11,
+        _ => 10,
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn recommended_graphics(gpu: &crate::gfx::Gpu) -> i32 {
+    let device = gpu.adapter.get_info().device_type;
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let limited = low_system_memory();
+    if recommendation(device, threads, limited, None) == 12 { return 12; }
+    recommendation(device, threads, limited, crate::gfx::probe_frame_time(gpu))
+}
+
+#[test]
+fn installer_recommendations() {
+    assert_eq!(GraphicsProfile::from_probe(Some(10)), GraphicsProfile::Auto);
+    assert_eq!(GraphicsProfile::from_probe(Some(11)), GraphicsProfile::Full);
+    assert_eq!(GraphicsProfile::from_probe(Some(12)), GraphicsProfile::Light);
+    assert_eq!(GraphicsProfile::from_probe(None), GraphicsProfile::Auto);
+    use wgpu::DeviceType::*;
+    let ms = |n| Some(std::time::Duration::from_millis(n));
+    for gpu in [IntegratedGpu, DiscreteGpu] {
+        assert_eq!(recommendation(gpu, 16, false, ms(16)), 11);
+        assert_eq!(recommendation(gpu, 16, false, ms(17)), 10);
+        assert_eq!(recommendation(gpu, 16, false, ms(34)), 12);
+        assert_eq!(recommendation(gpu, 16, false, None), 10);
+        assert_eq!(recommendation(gpu, 8, true, ms(8)), 10);
+        assert_eq!(recommendation(gpu, 4, true, ms(8)), 12);
+    }
+    assert_eq!(recommendation(Cpu, 16, false, ms(8)), 12);
+    assert_eq!(recommendation(Other, 8, false, ms(8)), 10);
+}
+
 pub(crate) fn init_graphics_profile(device: wgpu::DeviceType) {
     let weak_gpu = matches!(device,
         wgpu::DeviceType::IntegratedGpu | wgpu::DeviceType::Cpu | wgpu::DeviceType::VirtualGpu);
@@ -386,7 +481,8 @@ pub(crate) fn init_graphics_profile(device: wgpu::DeviceType) {
         "full" => Some(GraphicsProfile::Full),
         _ => None,
     });
-    let _ = GRAPHICS.set((weak, override_mode));
+    let fallback = (device == wgpu::DeviceType::Cpu).then_some(GraphicsProfile::Light);
+    let _ = GRAPHICS.set((weak, override_mode.or(fallback)));
 }
 
 pub(crate) fn graphics_profile(s: &AppSettings) -> GraphicsProfile {
